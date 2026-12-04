@@ -1,0 +1,63 @@
+// Super Footy '94 for Android TV / Google TV: the game (index.html + js/ from
+// the repo root, packed into the app) in a full-screen browser view that
+// forwards game-controller input to it. Works offline. No libraries.
+plugins {
+    id "com.android.application"
+}
+
+android {
+    namespace "com.desphyxia.superfooty.tv"
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "com.desphyxia.superfooty.tv"
+        minSdk 24
+        targetSdk 34
+        // CI passes its run number so every build installs over the last one.
+        versionCode((System.getenv("TV_VERSION_CODE") ?: "1") as int)
+        versionName "1." + (System.getenv("TV_VERSION_CODE") ?: "0")
+    }
+
+    // CI signs with the app's fixed key (repository secrets, never in the repo)
+    // so a new build installs over the old one. Without it: a throwaway debug key.
+    def keystore = System.getenv("TV_KEYSTORE")
+    signingConfigs {
+        if (keystore) {
+            sideload {
+                storeFile file(keystore)
+                storePassword System.getenv("TV_KEYSTORE_PASSWORD")
+                keyAlias "superfootytv"
+                keyPassword System.getenv("TV_KEYSTORE_PASSWORD")
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig keystore ? signingConfigs.sideload : signingConfigs.debug
+        }
+    }
+
+    // The game's files go in the app's assets, copied from the repo root.
+    sourceSets {
+        main.assets.srcDirs += "$buildDir/game"
+    }
+
+    lint {
+        checkReleaseBuilds false
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_11
+        targetCompatibility JavaVersion.VERSION_11
+    }
+}
+
+def copyGame = tasks.register("copyGame", Sync) {
+    from("$rootDir/..") {
+        include "index.html", "js/**"
+    }
+    into "$buildDir/game/game"
+}
+preBuild.dependsOn copyGame

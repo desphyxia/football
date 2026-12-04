@@ -1,7 +1,7 @@
 # Super Footy '94
 
 A two-player football game in the style of FIFA 94: angled stadium view, pixel-art players, 11-a-side, set pieces, replays, and a roaring (synthesised) crowd.
-It runs in a web browser with no install or build step, and is made for playing on a TV through **Steam Link with two PS4 controllers**.
+It runs in a web browser with no install or build step. To play on a TV with **two PS4 controllers**, install the small **Android TV app** (no PC needed), or stream it from a PC with **Steam Link**.
 
 - 2 players head-to-head, or 1 player against the CPU
 - 16 national teams with home and away kits (clashing kits switch automatically)
@@ -36,7 +36,35 @@ Keyboard (for testing on the PC): **Player 1** uses WASD to move, F/Space to pas
 2. Double-click `index.html` to open it in Chrome (or Edge).
 3. Press ✕ on a controller to join, use left/right to pick a team, then press ✕ to get ready.
 
-## 2. Play on your TV with Steam Link
+## 2. Play on your Android TV / Google TV (TCL etc.), no PC needed
+
+The TV app has the whole game inside it, so it works offline. Both PS4 controllers pair straight to the TV.
+
+1. **Pair both controllers:** TV Settings → Remotes & Accessories → Pair remote or accessory. On each PS4 controller hold **Share + PS** until the light flashes fast, then pick *Wireless Controller* on the TV.
+2. **Install Downloader** (by AFTVnews) from the TV's Play Store.
+3. **Let Downloader install apps:** Settings → Apps → Security & restrictions → Unknown sources → turn on **Downloader**. (On some TVs you first have to unlock developer options: Settings → System → About → click *Android TV OS build* 7 times.)
+4. **Open Downloader**, type this address and press Go:
+   ```
+   github.com/desphyxia/football/releases/latest/download/super-footy-tv.apk
+   ```
+   If GitHub Pages is turned on for this repo (Settings → Pages → Source: *GitHub Actions*), this shorter address works too: `desphyxia.github.io/football/tv.apk`
+5. Choose **Install**, then **Open**. Super Footy '94 now has a banner under Apps on the home screen; move it to your favourites row if you like.
+6. Press ✕ on each controller to join.
+
+On the TV:
+- The remote's **Back** button pauses the match (press it again to resume). In the menus it goes back a step, and on the start screen it closes the app.
+- The **Home** button pauses the match too.
+- If a controller goes to sleep or disconnects, the match pauses until it's back.
+
+**Updating:** the app is rebuilt automatically when the game changes on `main`. Repeat step 4 to install the new version over the old one.
+
+**If "App not installed" appears**, the app on the TV was signed with a different key (e.g. a test build). Uninstall Super Footy '94 from the TV (Settings → Apps), then install again.
+
+How it works: `tv/` is a tiny Android app with no libraries. It shows `index.html` full screen and passes each controller's buttons and sticks to the game, because the TV's built-in browser view doesn't pass controllers to web pages by itself. The build copies `index.html` and `js/` into the app.
+Build it yourself: `cd tv && gradle assembleRelease` (needs JDK 17, Gradle 8.14 and the Android SDK 34).
+The workflow `.github/workflows/tv-app.yml` builds and publishes it. Published builds are signed with the app's own key, so each one installs over the last. The key is kept in two repository secrets, `TV_KEYSTORE_B64` and `TV_KEYSTORE_PASSWORD`, never in the repo; without them the workflow still builds the APK but doesn't publish it.
+
+## 3. Play on your TV with Steam Link
 
 Steam Link streams your PC to the TV, so the game runs in Chrome on the PC and Steam sends both controllers to it.
 
@@ -61,10 +89,11 @@ Using Edge instead: point the shortcut at `C:\Program Files (x86)\Microsoft\Edge
 
 ## Troubleshooting
 
-- **The controller does nothing.** Press ✕ once, because browsers only show controllers after a button press. If the stick moves a mouse pointer, Steam is using the wrong layout (see step 3).
+- **The controller does nothing.** Press ✕ once, because browsers only show controllers after a button press. If the stick moves a mouse pointer, Steam is using the wrong layout (see step 3 of the Steam Link section).
 - **One controller joined as both players.** Some setups show the same pad twice. Press ○ on the extra slot to remove it, then join with the second controller.
 - **No sound.** Add the `--autoplay-policy` launch option, or press any key on the PC keyboard once.
-- **Input feels laggy.** In Steam Link settings, set streaming quality to *Fast* and use a wired network if you can.
+- **TV app: a controller does nothing.** Make sure it's paired in the TV's settings (its light should be solid), then press ✕.
+- **Input feels laggy (Steam Link).** In Steam Link settings, set streaming quality to *Fast* and use a wired network if you can.
 
 ## How it's built
 
@@ -74,9 +103,10 @@ Plain HTML5 canvas and JavaScript, with no libraries and no build step. `index.h
 |---|---|
 | `util.js` | Math helpers and the angled projection |
 | `data.js` | Teams, kits, colours |
-| `input.js` | Gamepads (standard mapping) and keyboard |
+| `input.js` | Gamepads (standard mapping), keyboard, and controllers passed in by the TV app |
 | `audio.js` | Synthesised sound effects and crowd |
 | `sim.js` | Match engine: physics, rules, team AI, goalkeepers, replays |
 | `cpu.js` | CPU opponent (drives a virtual controller) |
 | `render.js` | Pre-rendered stadium and pixel-art sprites |
 | `main.js` | Menus, HUD, main loop |
+| `tv/` | The Android TV app (see section 2) |

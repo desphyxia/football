@@ -89,6 +89,10 @@ class Device {
   clear() { this.prev = this.cur; this.cur = {}; this.mx = this.my = 0; this.finish(0); }
   rumble(strong, weak, ms) {
     if (this.type !== 'gp') return;
+    if (this.forwarded) { // Android TV app
+      try { if (window.footyTv && window.footyTv.rumble) window.footyTv.rumble(this.index, ms, Math.max(strong, weak)); } catch (e) { /* optional */ }
+      return;
+    }
     try {
       const gp = navigator.getGamepads()[this.index];
       const a = gp && gp.vibrationActuator;
@@ -97,7 +101,19 @@ class Device {
   }
 }
 
+// Controllers forwarded by the Android TV app (tv/). The TV's browser view
+// doesn't pass controllers to the page, so the app sends each button and stick
+// change here as window.footyPad.native(pad, kind, index, value), using the
+// browser's "standard gamepad" numbering. kind: 'b' button, 'a' axis, 'c' connected.
+function makeForwardedPad(i) {
+  return {
+    id: 'TV controller', index: i, connected: true, mapping: 'standard',
+    buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })), axes: [0, 0, 0, 0],
+  };
+}
+
 const Input = {
+  forwarded: [],
   keys: new Set(),
   taps: new Set(), // keys pressed and released between two polls
   devices: new Map(),
@@ -117,7 +133,9 @@ const Input = {
     this.devices.set('kb2', new Device('kb2', 'kb', KB2));
   },
   poll(dt) {
-    const gps = navigator.getGamepads ? navigator.getGamepads() : [];
+    // Once the TV app has sent anything, only its pads count: the browser view
+    // may also list the controller, but that copy never sees any presses.
+    const gps = this.forwarded.length ? this.forwarded : (navigator.getGamepads ? navigator.getGamepads() : []);
     const seen = new Set();
     for (let i = 0; i < gps.length; i++) {
       const gp = gps[i];
@@ -127,6 +145,7 @@ const Input = {
       let d = this.devices.get(id);
       if (!d) { d = new Device(id, 'gp', null, i); this.devices.set(id, d); }
       d.connected = true;
+      d.forwarded = gps === this.forwarded;
       d.readPad(gp, dt);
       if (d.anyPressed) Sound.unlock();
     }
@@ -147,3 +166,20 @@ function toggleFullscreen() {
     else document.exitFullscreen();
   } catch (e) { /* ignore */ }
 }
+
+window.footyPad = {
+  native(pad, kind, index, value) {
+    const f = Input.forwarded;
+    while (f.length <= pad) f.push(null);
+    if (!f[pad]) f[pad] = makeForwardedPad(pad);
+    const p = f[pad];
+    if (kind === 'b') { const b = p.buttons[index]; if (b) { b.pressed = value > 0.5; b.value = value > 0.5 ? 1 : 0; } }
+    else if (kind === 'a') p.axes[index] = Math.max(-1, Math.min(1, value));
+    else if (kind === 'c') {
+      p.connected = value > 0.5;
+      if (!p.connected) { p.buttons.forEach((b) => { b.pressed = false; b.value = 0; }); p.axes.fill(0); }
+    }
+  },
+  // The TV remote's Back button: true if the game handled it, false to close the app.
+  back() { return typeof tvBack === 'function' ? tvBack() : false; },
+};

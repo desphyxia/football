@@ -1,0 +1,125 @@
+# Builds the Android TV app (tv/) whenever the game or the app changes on main,
+# and publishes it for the TV's Downloader app:
+#   - as a GitHub release: github.com/<owner>/<repo>/releases/latest/download/super-footy-tv.apk
+#   - on GitHub Pages, if Pages is turned on (Settings -> Pages -> Source: GitHub Actions):
+#     <owner>.github.io/<repo>/tv.apk, next to the browser version of the game.
+#
+# Signing: published builds are signed with the app's fixed key, so each one
+# installs over the last. The key is in two repository secrets, never in the
+# repo: TV_KEYSTORE_B64 (base64 PKCS12 keystore, alias superfootytv) and
+# TV_KEYSTORE_PASSWORD. Without them the APK is built with a throwaway debug
+# key and only attached to the run, not published.
+name: TV app
+
+on:
+  push:
+    branches: [main]
+    paths: ['tv/**', 'index.html', 'js/**', '.github/workflows/tv-app.yml']
+  pull_request:
+    paths: ['tv/**', 'index.html', 'js/**', '.github/workflows/tv-app.yml']
+  workflow_dispatch:
+
+concurrency:
+  group: tv-app-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # create the release
+      pages: read # check whether Pages is on
+    outputs:
+      pages: ${{ steps.pages.outputs.on }}
+    env:
+      HAS_KEY: ${{ secrets.TV_KEYSTORE_B64 != '' }}
+      PUBLISH: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.14.3'
+
+      - name: Signing key
+        if: env.HAS_KEY == 'true' && env.PUBLISH == 'true'
+        env:
+          KEY_B64: ${{ secrets.TV_KEYSTORE_B64 }}
+          KEY_PW: ${{ secrets.TV_KEYSTORE_PASSWORD }}
+        run: |
+          printf '%s' "$KEY_B64" | base64 -d > "$RUNNER_TEMP/tv.keystore"
+          echo "TV_KEYSTORE=$RUNNER_TEMP/tv.keystore" >> "$GITHUB_ENV"
+          echo "TV_KEYSTORE_PASSWORD=$KEY_PW" >> "$GITHUB_ENV"
+
+      - name: Version
+        # +1: version 1 was published by hand.
+        run: echo "TV_VERSION_CODE=$((GITHUB_RUN_NUMBER + 1))" >> "$GITHUB_ENV"
+
+      - name: Build
+        working-directory: tv
+        run: |
+          gradle --no-daemon assembleRelease
+          cp app/build/outputs/apk/release/app-release.apk ../super-footy-tv.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: super-footy-tv
+          path: super-footy-tv.apk
+
+      - name: Publish release
+        if: env.HAS_KEY == 'true' && env.PUBLISH == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          N=$TV_VERSION_CODE
+          gh release create "tv-v$N" super-footy-tv.apk --latest \
+            --title "Super Footy '94 for TV, version 1.$N" \
+            --notes "Android TV / Google TV app. On the TV, type this repo's tv.apk link into Downloader (see the README)."
+
+      - name: Not published
+        if: env.HAS_KEY != 'true' && env.PUBLISH == 'true'
+        run: |
+          echo "::warning::Not published: the TV_KEYSTORE_B64 and TV_KEYSTORE_PASSWORD secrets are missing, so this APK has a throwaway key and would not install over the TV's copy. It is attached to this run instead."
+
+      - name: Is Pages on?
+        id: pages
+        if: env.PUBLISH == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh api "repos/$GITHUB_REPOSITORY/pages" --jq .build_type 2>/dev/null | grep -q workflow; then
+            echo "on=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "GitHub Pages is off (or not set to GitHub Actions); skipping the Pages copy."
+          fi
+
+      - name: Site for Pages
+        if: steps.pages.outputs.on == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p site
+          cp -r index.html js site/
+          # Always the newest published (properly signed) APK.
+          gh release download --pattern super-footy-tv.apk --output site/tv.apk || echo "No release yet."
+      - uses: actions/upload-pages-artifact@v3
+        if: steps.pages.outputs.on == 'true'
+        with:
+          path: site
+
+  pages:
+    needs: build
+    if: needs.build.outputs.pages == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4

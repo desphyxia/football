@@ -1,0 +1,7 @@
+# Android TV app build output
+tv/.gradle/
+tv/build/
+tv/app/build/
+tv/local.properties
+*.keystore
+*.jks

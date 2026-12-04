@@ -150,6 +150,21 @@ function fulltimeInput() {
   }
 }
 
+// The TV remote's Back button (Android TV app). Returns false to close the app.
+function tvBack() {
+  Sound.blip();
+  if (App.screen === 'match') {
+    if (M.phase === 'fulltime') { goLobby(true); return true; }
+    App.paused = !App.paused; App.pauseSel = 0; App.msg = null;
+    Sound.muted = App.paused;
+    if (App.paused) Sound.crowd(0);
+    return true;
+  }
+  if (App.screen === 'settings') { App.screen = 'lobby'; App.slots.forEach((s) => { if (s) s.ready = false; }); return true; }
+  if (App.slots.some(Boolean)) { App.slots = [null, null]; return true; }
+  return false;
+}
+
 // ---------- main tick ----------
 function tick(dt) {
   App.t += dt;
@@ -468,7 +483,8 @@ function resize() {
   for (const c of [gameCanvas, hudCanvas]) {
     c.style.width = cw + 'px'; c.style.height = ch + 'px'; c.style.left = l + 'px'; c.style.top = t + 'px';
   }
-  const dpr = window.devicePixelRatio || 1;
+  // Cap the HUD's resolution: TVs report big pixel ratios but have slow GPUs.
+  const dpr = Math.min(window.devicePixelRatio || 1, 1920 / cw);
   hudCanvas.width = Math.round(cw * dpr); hudCanvas.height = Math.round(ch * dpr);
 }
 
