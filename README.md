@@ -45,9 +45,9 @@ The TV app has the whole game inside it, so it works offline. Both PS4 controlle
 3. **Let Downloader install apps:** Settings → Apps → Security & restrictions → Unknown sources → turn on **Downloader**. (On some TVs you first have to unlock developer options: Settings → System → About → click *Android TV OS build* 7 times.)
 4. **Open Downloader**, type this address and press Go:
    ```
-   github.com/desphyxia/football/releases/latest/download/super-footy-tv.apk
+   desphyxia.github.io/football/tv
    ```
-   If GitHub Pages is turned on for this repo (Settings → Pages → Source: *GitHub Actions*), this shorter address works too: `desphyxia.github.io/football/tv.apk`
+   That's served by GitHub Pages (Settings → Pages → Source: *GitHub Actions*). The APK itself is at `desphyxia.github.io/football/tv.apk`, and also at `github.com/desphyxia/football/releases/latest/download/super-footy-tv.apk`.
 5. Choose **Install**, then **Open**. Super Footy '94 now has a banner under Apps on the home screen; move it to your favourites row if you like.
 6. Press ✕ on each controller to join.
 

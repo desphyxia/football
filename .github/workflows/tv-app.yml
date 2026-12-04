@@ -104,6 +104,17 @@ jobs:
           cp -r index.html js site/
           # Always the newest published (properly signed) APK.
           gh release download --pattern super-footy-tv.apk --output site/tv.apk || echo "No release yet."
+          # <site>/tv starts the download (Pages can't serve a file there with
+          # download headers, so it's a page that redirects to tv.apk).
+          mkdir -p site/tv
+          cat > site/tv/index.html <<'EOF'
+          <!doctype html>
+          <meta charset="utf-8">
+          <meta http-equiv="refresh" content="0; url=../tv.apk">
+          <title>Super Footy '94 for TV</title>
+          <p style="font: 24px sans-serif">Downloading Super Footy '94 for TV&hellip; If it doesn't start, <a href="../tv.apk">tap here</a>.</p>
+          <script>location.replace('../tv.apk');</script>
+          EOF
       - uses: actions/upload-pages-artifact@v3
         if: steps.pages.outputs.on == 'true'
         with:
